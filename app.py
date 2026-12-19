@@ -2003,8 +2003,8 @@ GAME_HTML = textwrap.dedent(
             total_spins: resultSnapshot.normalSpins,
             rush_hits: resultSnapshot.rushHits
           };
-          const endpoint = `${config.url}/rest/v1/ranking_entries?on_conflict=submission_id`;
-          // 同じsubmission_idで最大3回まで再試行。DB側の一意制約で二重登録を防ぐ。
+          const endpoint = `${config.url}/functions/v1/pra-submit-ranking`;
+          // 投稿はEdge Function経由。DBへの匿名INSERTはブラウザーから直接行わない。
           for (let attempt = 1; attempt <= 3; attempt++) {
             try {
               const response = await fetch(endpoint, {
@@ -2012,14 +2012,29 @@ GAME_HTML = textwrap.dedent(
                 headers: {
                   'apikey': config.key,
                   'Authorization': `Bearer ${config.key}`,
-                  'Content-Type': 'application/json',
-                  'Prefer': 'resolution=ignore-duplicates,return=minimal'
+                  'Content-Type': 'application/json'
                 },
                 body: JSON.stringify(payload)
               });
-              if (!response.ok) throw new Error(`HTTP ${response.status}`);
-              submitStatus.textContent = '✅ ランキングに自動登録しました。ランキングタブで確認できます。';
-              return;
+              let result = {};
+              try { result = await response.json(); } catch (_) { result = {}; }
+              if (response.ok && result.ok === true && result.reason === 'submitted') {
+                submitStatus.textContent = '✅ ランキングに自動登録しました。ランキングタブで確認できます。';
+                return;
+              }
+              if (response.ok && result.ok === true && result.reason === 'duplicate') {
+                submitStatus.textContent = '✅ この遊技結果は登録済みです。ランキングタブで確認できます。';
+                return;
+              }
+              if (response.status === 429 || result.reason === 'rate_limited') {
+                submitStatus.textContent = '⚠️ 投稿回数の上限に達しました。時間をおいてください。';
+                return;
+              }
+              if (response.status === 400 || result.reason === 'invalid_input') {
+                submitStatus.textContent = '❌ 投稿データを確認できませんでした。この結果は登録されていません。';
+                return;
+              }
+              throw new Error(`HTTP ${response.status}: ${result.reason || 'unknown'}`);
             } catch (error) {
               if (attempt < 3) {
                 submitStatus.textContent = `⏳ 登録を再試行しています… (${attempt}/3)`;
