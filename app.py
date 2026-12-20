@@ -201,6 +201,9 @@ GAME_HTML = textwrap.dedent(
       @keyframes puchunWhiteout { 0%{opacity:1;filter:brightness(2.2)} 25%{opacity:.95} 100%{opacity:0} }
       .puchun-caption { position:absolute; inset:0; z-index:32; display:none; align-items:center; justify-content:center; color:#fde047; font-size:clamp(24px,5vw,40px); font-weight:950; text-align:center; text-shadow:0 0 18px #ff0055,0 0 36px #fff; pointer-events:none; }
       .puchun-caption.active { display:flex; animation:puchunCaptionPulse .35s ease-in-out infinite alternate; }
+      .puchun-caption.revival { color:transparent; background:linear-gradient(90deg,#ff3b3b 0%,#ff9f1c 16%,#fff23b 32%,#43e66b 48%,#38d9ff 64%,#6675ff 80%,#ed55ff 100%); background-size:250% 100%; background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 10px rgba(255,255,255,.75)) drop-shadow(0 0 24px rgba(168,85,247,.9)); }
+      .puchun-caption.revival.active { animation:puchunCaptionPulse .35s ease-in-out infinite alternate, revivalRainbow 1.4s linear infinite; }
+      @keyframes revivalRainbow { to { background-position:250% 0; } }
       @keyframes puchunCaptionPulse { from{transform:scale(.95)} to{transform:scale(1.08)} }
       body {
         margin: 0;
@@ -1027,6 +1030,7 @@ GAME_HTML = textwrap.dedent(
         if (!overlay || !flash || !caption) return;
 
         caption.textContent = label;
+        caption.classList.toggle('revival', label === '復活');
         overlay.classList.remove('active');
         flash.classList.remove('active');
         caption.classList.remove('active');
@@ -1044,7 +1048,7 @@ GAME_HTML = textwrap.dedent(
 
         await sleep(1100);
         flash.classList.remove('active');
-        caption.classList.remove('active');
+        caption.classList.remove('active', 'revival');
       }
 
       // 大当たり確定時だけ鳴らす従来の「キュイーン」告知音。
@@ -1571,6 +1575,8 @@ GAME_HTML = textwrap.dedent(
         const mode = document.getElementById('normalMode').value;
         const isHit = Math.random() < (1 / 49);
         const isOver113 = isHit && state.normalSpins >= 113;
+        // 通常時大当たりの10%を復活演出に割り当てる（抽選結果・出玉は変更しない）。
+        const isRevival = isHit && Math.random() < 0.10;
 
         // 先バレ：P(告知|当たり)=50%、P(告知|ハズレ)=1/96 → 発生時信頼度50%
         let sakibare = false;
@@ -1663,12 +1669,14 @@ GAME_HTML = textwrap.dedent(
 
         reels[1].classList.remove('spinning');
 
-        // 逆転復活演出（当たりの約18%で一度ハズレ目を停止してから復活）
-        if (isHit && Math.random() < 0.18) {
+        // 復活演出：一度ハズレ目を停止し、プチューン暗転後に虹色の「復活」を告知。
+        if (isRevival) {
           const fakeNum = (tenpaiNum % 8) + 1;
           setReels([tenpaiNum, fakeNum, tenpaiNum], false);
-          subPrompt.textContent = '……！？';
-          await sleep(480);
+          sayLuna('miss');
+          subPrompt.textContent = 'ハズレ…！？';
+          await sleep(650);
+          await triggerPuchunBlackout('復活');
           triggerShake();
           sayLuna('win');
         } else if (!isHit) {
@@ -1687,7 +1695,8 @@ GAME_HTML = textwrap.dedent(
         setReels([winDigit, winDigit, winDigit], is777);
 
         state.firstPayout = payout;
-        if (isOver113) await triggerPuchunBlackout('777 神海皇降臨');
+        // 113回転以上の当たりも同じブラックアウトを使用。復活選択時は「復活」告知を優先し、二重暗転を防ぐ。
+        if (isOver113 && !isRevival) await triggerPuchunBlackout('777 神海皇降臨');
         if (is777) {
           const divine = document.getElementById('divine777');
           divine.classList.add('active');
