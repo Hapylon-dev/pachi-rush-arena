@@ -260,6 +260,21 @@ GAME_HTML = textwrap.dedent(
       .hud-label { font-size: 11px; color: #94a3b8; font-weight: 700; }
       .hud-val { font-size: 18px; font-weight: 900; color: #facc15; margin-top: 2px; }
       .hud-val.rush-active { color: #fb7185; text-shadow: 0 0 12px #fb7185; }
+      .rank-progress { margin:0 0 12px; padding:9px 12px; border:1px solid rgba(250,204,21,.48); border-radius:12px; background:linear-gradient(100deg,rgba(30,41,59,.96),rgba(30,27,75,.9)); }
+      .rank-progress-head { display:flex; justify-content:space-between; gap:10px; font-size:12px; font-weight:900; color:#fde68a; }
+      .rank-progress-track { height:8px; margin-top:7px; overflow:hidden; border-radius:99px; background:#334155; }
+      .rank-progress-fill { height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,#38bdf8,#a78bfa,#facc15); transition:width .35s ease; box-shadow:0 0 12px #facc15; }
+      .milestone-overlay { position:absolute; inset:0; z-index:35; display:none; align-items:center; justify-content:center; flex-direction:column; gap:10px; text-align:center; padding:18px; background:radial-gradient(circle at center,rgba(88,28,135,.96),rgba(2,6,23,.97) 72%); pointer-events:none; }
+      .milestone-overlay.active { display:flex; animation:milestoneIn .42s cubic-bezier(.16,1,.3,1) both; }
+      .milestone-title { font-size:clamp(30px,7vw,58px); font-weight:1000; color:#fef08a; text-shadow:0 0 12px #facc15,0 0 32px #f97316; }
+      .milestone-sub { font-size:clamp(16px,3.5vw,25px); font-weight:900; color:#fff; }
+      .milestone-note { font-size:13px; color:#bae6fd; font-weight:800; }
+      .over-milestone-overlay { position:absolute; inset:0; z-index:36; display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; text-align:center; padding:18px; background:radial-gradient(circle at center,rgba(30,41,90,.97),rgba(2,6,23,.98) 72%); pointer-events:none; }
+      .over-milestone-overlay.active { display:flex; animation:milestoneIn .42s cubic-bezier(.16,1,.3,1) both; }
+      .over-milestone-title { font-size:clamp(38px,9vw,76px); line-height:1.12; font-weight:1000; letter-spacing:.02em; background:linear-gradient(100deg,#ff3b3b 0%,#ff9f1c 16%,#fff23b 32%,#43e66b 48%,#38d9ff 64%,#6675ff 80%,#ed55ff 100%); background-size:250% 100%; background-clip:text; -webkit-background-clip:text; color:transparent; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 10px rgba(255,255,255,.55)) drop-shadow(0 0 24px rgba(168,85,247,.8)); animation:rainbowSweep 1.6s linear infinite; }
+      .over-milestone-sub { color:#fff; font-size:clamp(16px,3.8vw,26px); font-weight:900; text-shadow:0 0 12px #38bdf8,0 0 24px #a855f7; }
+      @keyframes rainbowSweep { to { background-position:250% 0; } }
+      @keyframes milestoneIn { from{opacity:0;transform:scale(.55);filter:brightness(2.5)} to{opacity:1;transform:scale(1);filter:brightness(1)} }
 
       /* モード・音量バー */
       /* PC・スマホ共通の文字コントラスト */
@@ -788,6 +803,10 @@ GAME_HTML = textwrap.dedent(
           <div class="hud-val" id="hudTotal">0 発</div>
         </div>
       </div>
+      <div class="rank-progress" aria-live="polite">
+        <div class="rank-progress-head"><span id="rankProgressLabel">現在のRANK：F</span><span id="rankProgressRemaining">次のランクまで 300発</span></div>
+        <div class="rank-progress-track"><div class="rank-progress-fill" id="rankProgressFill"></div></div>
+      </div>
 
       <!-- モード＆サウンド -->
       <div class="control-bar">
@@ -885,6 +904,15 @@ GAME_HTML = textwrap.dedent(
         <div class="puchun-overlay" id="puchunOverlay" aria-hidden="true"></div>
         <div class="puchun-flash" id="puchunFlash" aria-hidden="true"></div>
         <div class="puchun-caption" id="puchunCaption" aria-hidden="true">777 神海皇降臨</div>
+        <div class="milestone-overlay" id="milestoneOverlay" aria-live="assertive">
+          <div class="milestone-title" id="milestoneTitle">10連達成！</div>
+          <div class="milestone-sub" id="milestoneSub">爆釣マスター</div>
+          <div class="milestone-note" id="milestoneNote">この勢いで、さらなる高みへ！</div>
+        </div>
+        <div class="over-milestone-overlay" id="overMilestoneOverlay" aria-live="assertive">
+          <div class="over-milestone-title" id="overMilestoneTitle">1万発OVER!!</div>
+          <div class="over-milestone-sub" id="overMilestoneSub">大台突破！さらなる高みへ！</div>
+        </div>
       </div>
 
       <div class="st-stage" id="stStage">ST 前半戦</div>
@@ -1287,6 +1315,8 @@ GAME_HTML = textwrap.dedent(
         rankingSubmissionStarted: false,
       };
       let pendingPushResolve = null;
+      let highestOverMilestoneShown = 0;
+      let overMilestoneQueue = Promise.resolve();
 
       const cabinet = document.getElementById('cabinet');
       const lcdScreen = document.getElementById('lcdScreen');
@@ -1302,6 +1332,55 @@ GAME_HTML = textwrap.dedent(
       const reserveArea = document.getElementById('reserveArea');
       const reserveDots = document.getElementById('reserveDots');
       const mainHoldCard = document.getElementById('mainHoldCard');
+
+      const RANK_THRESHOLDS = [
+        [300,'F'],[600,'E'],[900,'D'],[1200,'C'],[1500,'CC'],[1800,'CCC'],
+        [2700,'B'],[3600,'BB'],[4800,'BBB'],[6300,'A'],[8400,'A+'],[10500,'AA'],
+        [12900,'AA+'],[15600,'AAA'],[18900,'AAA+'],[22500,'S'],[27000,'S+'],
+        [32400,'SS'],[39900,'SS+'],[44700,'SSS'],[52200,'SSS+']
+      ];
+
+      function updateRankProgress() {
+        const current = Math.max(0, state.totalPayout);
+        const index = RANK_THRESHOLDS.findIndex(([border]) => current < border);
+        const label = document.getElementById('rankProgressLabel');
+        const remaining = document.getElementById('rankProgressRemaining');
+        const fill = document.getElementById('rankProgressFill');
+        const currentRank = getRankLabel(current);
+        label.textContent = `現在のRANK：${currentRank}`;
+        if (index === -1) {
+          remaining.textContent = '最高ランク SSS+ 到達！';
+          fill.style.width = '100%';
+          return;
+        }
+        const [nextBorder, nextRank] = RANK_THRESHOLDS[index];
+        const previousBorder = index === 0 ? 0 : RANK_THRESHOLDS[index - 1][0];
+        const needed = Math.max(0, nextBorder - current);
+        const progress = Math.max(0, Math.min(100, ((current - previousBorder) / (nextBorder - previousBorder)) * 100));
+        remaining.textContent = `次のランク ${nextRank} まで あと ${needed.toLocaleString()}発`;
+        fill.style.width = `${progress}%`;
+      }
+
+      function queueOverMilestone(payout) {
+        const reached = Math.min(10, Math.floor(payout / 10000));
+        if (reached <= highestOverMilestoneShown) return;
+        const milestones = [];
+        for (let level = highestOverMilestoneShown + 1; level <= reached; level++) milestones.push(level);
+        highestOverMilestoneShown = reached;
+        milestones.forEach(level => {
+          overMilestoneQueue = overMilestoneQueue.then(async () => {
+            const overlay = document.getElementById('overMilestoneOverlay');
+            document.getElementById('overMilestoneTitle').textContent = `${level}万発OVER!!`;
+            document.getElementById('overMilestoneSub').textContent = level === 10 ? '10万発到達！！前人未到の領域へ！' : '大台突破！さらなる高みへ！';
+            overlay.classList.add('active');
+            cabinet.classList.add('rainbow-flash');
+            SFX.drumRoll();
+            await sleep(1700);
+            overlay.classList.remove('active');
+            cabinet.classList.remove('rainbow-flash');
+          });
+        });
+      }
 
       function updateHUD() {
         if (state.phase === 'NORMAL') {
@@ -1320,6 +1399,8 @@ GAME_HTML = textwrap.dedent(
         }
         hudHits.textContent = `${state.rushHits} 回`;
         hudTotal.textContent = `${state.totalPayout.toLocaleString()} 発`;
+        queueOverMilestone(state.totalPayout);
+        updateRankProgress();
         const stage = document.getElementById('stStage');
         if (state.phase === 'RUSH') {
           let label = 'ST 前半戦';
@@ -1767,10 +1848,14 @@ GAME_HTML = textwrap.dedent(
         state.activeReserve = null;
         if (finalBgmActive) startRushBgm();
         updateHUD();
+        await showRushMilestone(state.rushHits);
 
         let streakTitle = current.is777 ? '777 RUSH BONUS!!' : 'RUSH HIT!!';
         if (state.rushHits === 10) streakTitle = '🎊 10連達成・爆釣マスター!!';
         else if (state.rushHits === 20) streakTitle = '👑 20連達成・海神降臨!!';
+        else if (state.rushHits === 30) streakTitle = '🌊 30連達成・覇海の支配者!!';
+        else if (state.rushHits === 50) streakTitle = '✨ 50連達成・神話級!!';
+        else if (state.rushHits === 100) streakTitle = '🏆 100連達成・PRA LEGEND!!';
 
         subPrompt.textContent = `${streakTitle} +${finalPayout.toLocaleString()}発！ST80回再セット！`;
         SFX.dartStick();
@@ -1885,13 +1970,44 @@ GAME_HTML = textwrap.dedent(
         });
       }
 
+      async function showRushMilestone(streak) {
+        const milestones = {
+          10: ['10連達成！','爆釣マスター','まだまだここから！'],
+          20: ['20連達成！！','海神降臨','伝説への扉が開いた！'],
+          30: ['30連達成！！！','覇海の支配者','限界を超えて、頂点を目指せ！'],
+          50: ['50連達成！！！！','神話級の大連チャン','もはや誰にも止められない！'],
+          100: ['100連達成！！！！','PRA LEGEND','前人未到の領域へ到達！']
+        };
+        const message = milestones[streak];
+        if (!message) return;
+        const overlay = document.getElementById('milestoneOverlay');
+        document.getElementById('milestoneTitle').textContent = message[0];
+        document.getElementById('milestoneSub').textContent = message[1];
+        document.getElementById('milestoneNote').textContent = message[2];
+        overlay.classList.add('active');
+        cabinet.classList.add('rainbow-flash');
+        SFX.drumRoll();
+        await sleep(streak >= 50 ? 2100 : 1600);
+        overlay.classList.remove('active');
+        cabinet.classList.remove('rainbow-flash');
+      }
+
       function buildTitles() {
         const titles = ['初RUSH突入'];
         if (state.rushHits >= 10) titles.push('10連達成');
         if (state.rushHits >= 20) titles.push('20連達成');
+        if (state.rushHits >= 30) titles.push('30連達成');
+        if (state.rushHits >= 50) titles.push('50連達成');
+        if (state.rushHits >= 100) titles.push('100連達成');
+        if (state.totalPayout >= 52200) titles.push('SSS+到達');
         if (state.normalSpins >= 113) titles.push('777直撃');
         if (state.rush1500Count > 0) titles.push('RUSH1,500発獲得');
         if (state.rushPayout >= 10000) titles.push('RUSH1万発突破');
+        if (state.rushPayout >= 20000) titles.push('RUSH2万発突破');
+        if (state.rushPayout >= 30000) titles.push('RUSH3万発突破');
+        if (state.totalPayout >= 22500) titles.push('RANK S到達');
+        if (state.totalPayout >= 32400) titles.push('RANK SS到達');
+        if (state.totalPayout >= 52200) titles.push('最高ランク SSS+到達');
         return titles;
       }
 
@@ -1922,6 +2038,7 @@ GAME_HTML = textwrap.dedent(
           ['RUSH連チャン数', `${result.rushHits.toLocaleString()} 連`],
           ['RUSH総回転数', `${result.rushSpins.toLocaleString()} 回転`],
           ['RUSH獲得出玉', `${result.rushPayout.toLocaleString()} 発`],
+          ['称号', result.titles || '初RUSH突入'],
           ['プレイ日時', resultDate],
         ];
         ctx.textAlign = 'left'; ctx.font = 'bold 27px sans-serif';
@@ -1979,6 +2096,7 @@ GAME_HTML = textwrap.dedent(
           rushHits: state.rushHits,
           rushSpins: state.rushSpins,
           rushPayout: state.rushPayout,
+          titles: buildTitles().join(' / '),
         };
         prepareResultPng(resultDate, rank, resultSnapshot);
         const submitStatus = document.getElementById('rankingSubmitStatus');
@@ -2097,6 +2215,9 @@ GAME_HTML = textwrap.dedent(
           rankingSubmissionId: null, rankingSubmissionStarted: false
         };
         pendingPushResolve = null;
+        highestOverMilestoneShown = 0;
+        overMilestoneQueue = Promise.resolve();
+        document.getElementById('overMilestoneOverlay').classList.remove('active');
         document.getElementById('resultCard').classList.remove('active');
         mainBtn.style.display = 'block';
         mainBtn.textContent = '🎰 START（通常抽選）';

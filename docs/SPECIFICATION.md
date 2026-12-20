@@ -1,6 +1,6 @@
 # PACHI RUSH ARENA 詳細統合仕様書
 
-**版:** 0.3.6-dev RUSH終了時自動ランキング登録版（現行ソース準拠）  
+**版:** 0.3.7-dev RUSH終了時自動ランキング登録版（現行ソース準拠）  
 **基準:** プロジェクト `app.py`、`src/spec.py`、`src/simulation.py`、`docs/USER_MANUAL.md`、`tests/test_smoke.py`。旧Ver.4.0（2026-12-10）の記述を現行ソースに照合して更新。
 
 ## 1. 文書の読み方と状態区分
@@ -224,7 +224,7 @@ RANKは`RANK_BORDERS`順を使用します。シミュレーションは0未満�
 
 `docs/USER_MANUAL.md`を唯一のガイド本文としてゲーム内「はじめてガイド」へ読み込み、H2章ごとにexpanderへ分割する。本文・数値の重複コピーを避け、保留・出玉・RANK表は`src/spec.py`に合わせる。結果画像はブラウザーCanvasで生成し、X共有はユーザーが操作した場合にだけ投稿作成画面を開く。
 
-## 11. オンラインランキング・Supabase（0.3.6-dev）
+## 11. オンラインランキング・Supabase（0.3.7-dev）
 
 - ランキングはユーザー登録・ログイン不要の匿名参加型とする。
 - `public.ranking_entries`へTOTAL出玉（`total_payout`）、通常時回転数（`total_spins`）を投稿し、DB側の`created_at`を登録日時として利用する。

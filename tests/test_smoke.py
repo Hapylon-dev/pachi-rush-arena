@@ -154,7 +154,7 @@ def test_spec_chart_style_mobile_audio_and_luna_dialogue():
     readme = (root / "README.md").read_text(encoding="utf-8")
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     py_spec = (root / "src" / "spec.py").read_text(encoding="utf-8")
-    assert '**版:** 0.3.6-dev' in spec and '0.3.6-dev' in readme.splitlines()[0]
+    assert '**版:** 0.3.7-dev' in spec and '0.3.7-dev' in readme.splitlines()[0]
     assert '0.3.5-dev' in changelog and 'PRA 0.3.4-dev 基本スペック' in py_spec
 
 
