@@ -2040,22 +2040,30 @@ GAME_HTML = textwrap.dedent(
       }
 
       function buildTitles() {
-        const titles = ['初RUSH突入'];
-        if (state.rushHits >= 10) titles.push('10連達成');
-        if (state.rushHits >= 20) titles.push('20連達成');
-        if (state.rushHits >= 30) titles.push('30連達成');
-        if (state.rushHits >= 50) titles.push('50連達成');
+        const titles = [];
+
+        // 連チャン数は到達した最上位の称号だけを表示する。
         if (state.rushHits >= 100) titles.push('100連達成');
-        if (state.totalPayout >= 52200) titles.push('SSS+到達');
+        else if (state.rushHits >= 50) titles.push('50連達成');
+        else if (state.rushHits >= 30) titles.push('30連達成');
+        else if (state.rushHits >= 20) titles.push('20連達成');
+        else if (state.rushHits >= 10) titles.push('10連達成');
+
+        // RUSH獲得出玉も最上位の到達称号だけを表示する。
+        if (state.rushPayout >= 30000) titles.push('RUSH3万発突破');
+        else if (state.rushPayout >= 20000) titles.push('RUSH2万発突破');
+        else if (state.rushPayout >= 10000) titles.push('RUSH1万発突破');
+
+        // 個別の達成条件は重複しないため、そのまま表示する。
         if (state.normalSpins >= 113) titles.push('777直撃');
         if (state.rush1500Count > 0) titles.push('RUSH1,500発獲得');
-        if (state.rushPayout >= 10000) titles.push('RUSH1万発突破');
-        if (state.rushPayout >= 20000) titles.push('RUSH2万発突破');
-        if (state.rushPayout >= 30000) titles.push('RUSH3万発突破');
-        if (state.totalPayout >= 22500) titles.push('RANK S到達');
-        if (state.totalPayout >= 32400) titles.push('RANK SS到達');
-        if (state.totalPayout >= 52200) titles.push('最高ランク SSS+到達');
-        return titles;
+
+        // RANKも到達した最上位だけを表示する。
+        if (state.totalPayout >= 52200) titles.push('RANK SSS+');
+        else if (state.totalPayout >= 32400) titles.push('RANK SS');
+        else if (state.totalPayout >= 22500) titles.push('RANK S');
+
+        return titles.length ? titles : ['称号なし'];
       }
 
       function prepareResultPng(resultDate, rank, result) {
