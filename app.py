@@ -201,9 +201,45 @@ GAME_HTML = textwrap.dedent(
       @keyframes puchunWhiteout { 0%{opacity:1;filter:brightness(2.2)} 25%{opacity:.95} 100%{opacity:0} }
       .puchun-caption { position:absolute; inset:0; z-index:32; display:none; align-items:center; justify-content:center; color:#fde047; font-size:clamp(24px,5vw,40px); font-weight:950; text-align:center; text-shadow:0 0 18px #ff0055,0 0 36px #fff; pointer-events:none; }
       .puchun-caption.active { display:flex; animation:puchunCaptionPulse .35s ease-in-out infinite alternate; }
-      .puchun-caption.revival { color:transparent; background:linear-gradient(90deg,#ff3b3b 0%,#ff9f1c 16%,#fff23b 32%,#43e66b 48%,#38d9ff 64%,#6675ff 80%,#ed55ff 100%); background-size:250% 100%; background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 10px rgba(255,255,255,.75)) drop-shadow(0 0 24px rgba(168,85,247,.9)); }
-      .puchun-caption.revival.active { animation:puchunCaptionPulse .35s ease-in-out infinite alternate, revivalRainbow 1.4s linear infinite; }
-      @keyframes revivalRainbow { to { background-position:250% 0; } }
+      .puchun-caption.revival {
+        color: transparent;
+        font-size: clamp(64px, 14vw, 110px);
+        font-weight: 1000;
+        letter-spacing: 0.12em;
+        background: linear-gradient(
+          90deg,
+          #ff0000 0%,
+          #ff8c00 14%,
+          #ffff00 28%,
+          #00ff66 42%,
+          #00e5ff 56%,
+          #3155ff 70%,
+          #b000ff 84%,
+          #ff1493 100%
+        );
+        background-size: 300% 100%;
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter:
+          drop-shadow(0 0 5px #ffffff)
+          drop-shadow(0 0 12px #fff000)
+          drop-shadow(0 0 25px #ff00ff)
+          drop-shadow(0 0 45px #00eaff);
+      }
+
+      .puchun-caption.revival.active {
+        animation:
+          puchunCaptionPulse .35s ease-in-out infinite alternate,
+          revivalRainbow 1s linear infinite;
+      }
+
+      @keyframes revivalRainbow {
+        to {
+          background-position: 300% 0;
+        }
+      }
+
       @keyframes puchunCaptionPulse { from{transform:scale(.95)} to{transform:scale(1.08)} }
       body {
         margin: 0;
@@ -1575,8 +1611,8 @@ GAME_HTML = textwrap.dedent(
         const mode = document.getElementById('normalMode').value;
         const isHit = Math.random() < (1 / 49);
         const isOver113 = isHit && state.normalSpins >= 113;
-        // 通常時大当たりの10%を復活演出に割り当てる（抽選結果・出玉は変更しない）。
-        const isRevival = isHit && Math.random() < 0.10;
+        // 通常時大当たりの20%を復活演出に割り当てる（抽選結果・出玉は変更しない）。
+        const isRevival = isHit && Math.random() < 0.20;
 
         // 先バレ：P(告知|当たり)=50%、P(告知|ハズレ)=1/96 → 発生時信頼度50%
         let sakibare = false;
