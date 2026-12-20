@@ -946,7 +946,7 @@ GAME_HTML = textwrap.dedent(
             <canvas id="rouletteCanvas" width="215" height="215"></canvas>
           </div>
           <div class="flick-pad" id="flickPad">
-            👆 ここを上にフリック（またはタップ）してルーレットを回そう！
+            👆 ここを上にフリック（またはタップ）してダーツを投げよう！
           </div>
         </div>
 
