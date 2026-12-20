@@ -31,6 +31,19 @@ from src.spec import (
 from src.simulation import run_million_simulation
 from src.ranking_entries import fetch_entries
 
+
+def get_supabase_config() -> tuple[str, str]:
+    """公開用のSupabase URLとPublishable/anon keyのみを取得する。"""
+    try:
+        cfg = st.secrets.get("supabase", {})
+        url = str(cfg.get("url", "")).strip().rstrip("/")
+        key = str(cfg.get("publishable_key", cfg.get("anon_key", ""))).strip()
+    except Exception:
+        return "", ""
+    if not url.startswith("https://") or not key or key.startswith("sb_secret_"):
+        return "", ""
+    return url, key
+
 st.set_page_config(
     page_title="PACHI RUSH ARENA",
     page_icon="🎣",
@@ -321,9 +334,6 @@ GAME_HTML = textwrap.dedent(
       div[data-testid="stMetricLabel"], div[data-testid="stMetricValue"],
       div[data-testid="stMetricDelta"] { color: #f8fafc !important; }
       div[data-testid="stDataFrame"], div[data-testid="stTable"] { color: #f8fafc !important; }
-    [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li,
-    [data-testid="stMarkdownContainer"] h1, [data-testid="stMarkdownContainer"] h2,
-    [data-testid="stMarkdownContainer"] h3 { color: #f8fafc !important; }
     [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li,
     [data-testid="stMarkdownContainer"] h1, [data-testid="stMarkdownContainer"] h2,
     [data-testid="stMarkdownContainer"] h3 { color: #f8fafc !important; }
@@ -1402,6 +1412,7 @@ GAME_HTML = textwrap.dedent(
       }
 
       function queueOverMilestone(payout) {
+        // 10万発までの演出に限定し、それ以上で同じ演出を繰り返さない。
         const reached = Math.min(10, Math.floor(payout / 10000));
         if (reached <= highestOverMilestoneShown) return;
         const milestones = [];
@@ -2093,15 +2104,31 @@ GAME_HTML = textwrap.dedent(
           ['RUSH連チャン数', `${result.rushHits.toLocaleString()} 連`],
           ['RUSH総回転数', `${result.rushSpins.toLocaleString()} 回転`],
           ['RUSH獲得出玉', `${result.rushPayout.toLocaleString()} 発`],
-          ['称号', result.titles || '初RUSH突入'],
+          ['称号', result.titles || '称号なし'],
           ['プレイ日時', resultDate],
         ];
-        ctx.textAlign = 'left'; ctx.font = 'bold 27px sans-serif';
+        const rowTop = 475;
+        const rowHeight = 64;
+        const rowGap = rows.length > 7 ? 72 : 82;
+        const fitText = (text, maxWidth, startSize, minSize = 16) => {
+          let size = startSize;
+          while (size > minSize) {
+            ctx.font = `bold ${size}px sans-serif`;
+            if (ctx.measureText(String(text)).width <= maxWidth) break;
+            size -= 1;
+          }
+          return size;
+        };
         rows.forEach(([label, value], i) => {
-          const y = 475 + i * 82;
-          ctx.fillStyle = '#17233d'; roundedRect(88, y, 904, 64, 13); ctx.fill();
-          ctx.fillStyle = '#cbd5e1'; ctx.fillText(label, 118, y + 32);
-          ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText(value, 960, y + 32); ctx.textAlign = 'left';
+          const y = rowTop + i * rowGap;
+          ctx.fillStyle = '#17233d'; roundedRect(88, y, 904, rowHeight, 13); ctx.fill();
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left'; ctx.fillStyle = '#cbd5e1';
+          ctx.font = `bold ${fitText(label, 280, 25, 19)}px sans-serif`;
+          ctx.fillText(label, 118, y + rowHeight / 2, 280);
+          ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
+          ctx.font = `bold ${fitText(value, 610, 25, 16)}px sans-serif`;
+          ctx.fillText(value, 960, y + rowHeight / 2, 610);
         });
         ctx.textAlign = 'center'; ctx.fillStyle = '#67e8f9'; ctx.font = 'bold 24px sans-serif'; ctx.fillText('#PACHIRUSHARENA #パチラッシュアリーナ', 540, 1265);
         const png = canvas.toDataURL('image/png');
@@ -2173,6 +2200,8 @@ GAME_HTML = textwrap.dedent(
           const payload = {
             submission_id: state.rankingSubmissionId,
             total_payout: resultSnapshot.totalPayout,
+            // 現行Edge Functionとの互換性を優先し、従来どおり通常時回転数を送信する。
+            // 総回転数へ変更する場合は、サーバー側の検証・保存仕様との照合が必要。
             total_spins: resultSnapshot.normalSpins,
             rush_hits: resultSnapshot.rushHits
           };
@@ -2308,13 +2337,8 @@ GAME_HTML = (
 )
 
 # 公開用キーのみをゲームiframeへ渡す。Secret/service_roleキーは拒否する。
-try:
-    _sb = st.secrets.get("supabase", {})
-    _sb_url = str(_sb.get("url", "")).strip().rstrip("/")
-    _sb_key = str(_sb.get("publishable_key", _sb.get("anon_key", ""))).strip()
-except Exception:
-    _sb_url, _sb_key = "", ""
-if _sb_url.startswith("https://") and _sb_key and not _sb_key.startswith("sb_secret_"):
+_sb_url, _sb_key = get_supabase_config()
+if _sb_url and _sb_key:
     GAME_HTML = GAME_HTML.replace("</head>", "<script>window.PRA_SUPABASE = " + json.dumps({"url": _sb_url, "key": _sb_key}) + ";</script></head>")
 else:
     GAME_HTML = GAME_HTML.replace("</head>", "<script>window.PRA_SUPABASE = {};</script></head>")
@@ -2401,30 +2425,42 @@ with tab_spec:
 with tab_ranking:
     st.subheader("🏆 オンラインランキング")
     st.caption("ユーザー登録・ログイン不要。プレイ結果は自動で投稿されます。")
-    try:
-        supabase_settings = st.secrets.get("supabase", {})
-        supabase_url = str(supabase_settings.get("url", "")).strip()
-        supabase_anon_key = str(supabase_settings.get("publishable_key", supabase_settings.get("anon_key", ""))).strip()
-    except Exception:
-        supabase_url, supabase_anon_key = "", ""
+    supabase_url, supabase_anon_key = get_supabase_config()
 
     if not supabase_url or not supabase_anon_key:
         st.info("Supabase接続設定が未完了です。運営者は .streamlit/secrets.toml にURLとPublishable API Keyを設定してください。")
     else:
+        refresh_col, note_col = st.columns([1, 3])
+        with refresh_col:
+            if st.button("🔄 ランキングを最新に更新", use_container_width=True, key="ranking_refresh"):
+                get_cached_rankings.clear()
+                st.rerun()
+        with note_col:
+            st.caption("表示が最新でない場合は、更新ボタンを押してください。")
         st.markdown("#### 🔎 自分の記録を探す")
         st.caption("ログイン機能がないため、登録日時と出玉の組み合わせで記録を照合します。")
         f1, f2, f3 = st.columns([1, 1, 1])
         with f1:
             search_date = st.date_input("登録日（日本時間）", value=None, key="ranking_search_date")
         with f2:
-            search_payout = st.number_input("出玉（発）", min_value=0, max_value=100000000, value=0, step=100, key="ranking_search_payout")
+            search_payout_enabled = st.checkbox("出玉で絞り込む", value=False, key="ranking_search_payout_enabled")
+            search_payout = st.number_input(
+                "出玉（発）",
+                min_value=300,
+                max_value=100000000,
+                value=300,
+                step=100,
+                disabled=not search_payout_enabled,
+                key="ranking_search_payout",
+            )
+            st.caption("出玉検索はゲーム仕様に合わせて300発以上です。")
         with f3:
             st.write("")
             st.write("")
             search_clicked = st.button("この条件で検索", use_container_width=True, key="ranking_search_button")
         if search_clicked:
             st.session_state["ranking_filter_date"] = search_date
-            st.session_state["ranking_filter_payout"] = int(search_payout) if search_payout > 0 else None
+            st.session_state["ranking_filter_payout"] = int(search_payout) if search_payout_enabled else None
             st.session_state["ranking_page"] = 1
         filter_date = st.session_state.get("ranking_filter_date")
         filter_payout = st.session_state.get("ranking_filter_payout")
@@ -2468,22 +2504,30 @@ with tab_ranking:
 
 with tab_guide:
     manual_path = Path(__file__).resolve().parent / "docs" / "USER_MANUAL.md"
-    manual_text = manual_path.read_text(encoding="utf-8")
-    guide_parts = re.split(r"(?m)^## ", manual_text)
-    intro = guide_parts[0].split("\n", 1)
-    if len(intro) > 1:
-        st.markdown(intro[1].strip())
-    st.markdown("**目次:** 章ごとの見出しを開いて、ゲームの流れ・信頼度・出玉・保存方法を確認できます。")
-    for index, section in enumerate(guide_parts[1:]):
-        title, _, body = section.partition("\n")
-        with st.expander(title.strip(), expanded=(index == 0)):
-            st.markdown(body.strip())
-            if title.strip().startswith("2. 基本スペックと通常時"):
-                st.image(
-                    [
-                        str(manual_path.parent / "assets" / "payout_tokutei1.png"),
-                        str(manual_path.parent / "assets" / "payout_tokutei2.png"),
-                    ],
-                    caption=["特図1（通常時）｜初当たり回転数帯ごとの出玉振り分け", "特図2（RUSH時）｜出玉10種類・各10%"],
-                    use_container_width=True,
-                )
+    if not manual_path.exists():
+        st.error("遊び方ガイドのファイル（docs/USER_MANUAL.md）が見つかりません。リポジトリ内の配置を確認してください。")
+    else:
+        manual_text = manual_path.read_text(encoding="utf-8")
+        guide_parts = re.split(r"(?m)^## ", manual_text)
+        intro = guide_parts[0].split("\n", 1)
+        if len(intro) > 1:
+            st.markdown(intro[1].strip())
+        st.markdown("**目次:** 章ごとの見出しを開いて、ゲームの流れ・信頼度・出玉・保存方法を確認できます。")
+        for index, section in enumerate(guide_parts[1:]):
+            title, _, body = section.partition("\n")
+            with st.expander(title.strip(), expanded=(index == 0)):
+                st.markdown(body.strip())
+                if title.strip().startswith("2. 基本スペックと通常時"):
+                    image_paths = [
+                        manual_path.parent / "assets" / "payout_tokutei1.png",
+                        manual_path.parent / "assets" / "payout_tokutei2.png",
+                    ]
+                    existing_images = [path for path in image_paths if path.exists()]
+                    if existing_images:
+                        captions = [
+                            "特図1（通常時）｜初当たり回転数帯ごとの出玉振り分け" if path.name == "payout_tokutei1.png" else "特図2（RUSH時）｜出玉10種類・各10%"
+                            for path in existing_images
+                        ]
+                        st.image([str(path) for path in existing_images], caption=captions, use_container_width=True)
+                    else:
+                        st.warning("出玉振分けのガイド画像が見つかりません。docs/assets/ の配置を確認してください。")
