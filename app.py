@@ -1611,8 +1611,8 @@ GAME_HTML = textwrap.dedent(
         const mode = document.getElementById('normalMode').value;
         const isHit = Math.random() < (1 / 49);
         const isOver113 = isHit && state.normalSpins >= 113;
-        // 通常時大当たりの20%を復活演出に割り当てる（抽選結果・出玉は変更しない）。
-        const isRevival = isHit && Math.random() < 0.20;
+        // 通常時大当たりの20%を復活演出に割り当てる。113回転以上の777確定演出は対象外。
+        const isRevival = isHit && !isOver113 && Math.random() < 0.20;
 
         // 先バレ：P(告知|当たり)=50%、P(告知|ハズレ)=1/96 → 発生時信頼度50%
         let sakibare = false;
@@ -1665,7 +1665,8 @@ GAME_HTML = textwrap.dedent(
           enemy = { name: '伝説のヌシ・神海皇（113回転超確定）', icon: '👑🐋', stars: '★★★★★' };
           fishStepText.textContent = '海が割れる……神海皇、降臨！！';
         } else {
-          enemy = sampleNormalFishCue(mode, isHit);
+          // 復活演出は最後までハズレに見せるため、ハズレ時の敵・信頼度テーブルを使用する。
+          enemy = sampleNormalFishCue(mode, isHit && !isRevival);
         }
 
         cutinBadge.className = 'cutin-badge';
@@ -1684,12 +1685,12 @@ GAME_HTML = textwrap.dedent(
         // チャンスアップ演出（赤タイトル / 虹竿変化）
         tensionFill.style.width = '68%';
         await sleep(Math.round(stepDelay * 0.55));
-        if (isHit && Math.random() < 0.55) {
+        if (!isRevival && isHit && Math.random() < 0.55) {
           cutinBadge.className = 'cutin-badge rainbow';
           cutinBadge.textContent = '🌈 ルナ覚醒・虹の釣竿！！ 信頼度 100%';
           fishConfidence.textContent = '虹の釣竿 信頼度 100%';
           triggerShake();
-        } else if (isHit || Math.random() < 0.25) {
+        } else if (!isRevival && (isHit || Math.random() < 0.25)) {
           cutinBadge.className = 'cutin-badge red';
           const redConfidence = isOver113 ? 1 : NORMAL_RED_CUTIN_CONFIDENCE[mode];
           cutinBadge.textContent = `🔥 赤カットイン発生！！ 信頼度 ${Math.round(redConfidence * 1000) / 10}%`;
@@ -1699,7 +1700,8 @@ GAME_HTML = textwrap.dedent(
         fishStepText.textContent = '竿が限界までしなる…！！最終ジャッジ！！';
         await sleep(stepDelay + 250);
 
-        tensionFill.style.width = isHit ? '100%' : '42%';
+        // 復活時は最終ゲージもハズレ相当で止め、MAX到達を見せない。
+        tensionFill.style.width = isRevival ? '42%' : (isHit ? '100%' : '42%');
         await sleep(stepDelay + 450);
         fishingOverlay.classList.remove('active');
 
