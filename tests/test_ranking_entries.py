@@ -47,3 +47,23 @@ def test_secret_keys_are_rejected():
     import pytest
     with pytest.raises(ValueError):
         ranking_entries.fetch_entries("https://example.supabase.co", "sb_secret_not-for-client")
+
+
+
+def test_legacy_service_role_jwt_is_rejected():
+    import base64
+    import pytest
+
+    payload = base64.urlsafe_b64encode(json.dumps({"role": "service_role"}).encode()).decode().rstrip("=")
+    token = f"eyJhbGciOiJub25lIn0.{payload}.signature"
+    assert ranking_entries.is_service_role_key(token)
+    with pytest.raises(ValueError):
+        ranking_entries._validate("https://example.supabase.co", token)
+
+
+def test_anon_jwt_is_not_misclassified_as_service_role():
+    import base64
+
+    payload = base64.urlsafe_b64encode(json.dumps({"role": "anon"}).encode()).decode().rstrip("=")
+    token = f"eyJhbGciOiJub25lIn0.{payload}.signature"
+    assert not ranking_entries.is_service_role_key(token)
