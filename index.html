@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d1d">
+<meta name="description" content="PACHI RUSH ARENA — 運命のカード対決。無料で遊べるパチンコ風シミュレーションゲーム。">
+<title>PACHI RUSH ARENA | Official</title>
+<style>
+:root{color-scheme:dark;--bg:#080c19;--panel:#111a30;--gold:#ffd36a;--cyan:#6ce7ff;--muted:#aebbd2;--line:#34425f}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#26345c 0,transparent 55%),var(--bg);color:#f7f8ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.75}
+a{color:var(--cyan)}.wrap{width:min(1080px,92%);margin:auto}.top{padding:18px 0;border-bottom:1px solid #ffffff18}.nav{display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-weight:900;letter-spacing:.08em;color:var(--gold)}.nav a{font-size:.92rem;text-decoration:none;margin-left:18px}
+.hero{padding:42px 0 58px;text-align:center}.poster{display:block;width:min(430px,100%);height:auto;margin:0 auto 28px;border:1px solid #ffffff30;border-radius:18px;box-shadow:0 20px 70px #0009}.eyebrow{color:var(--cyan);font-weight:800;letter-spacing:.18em;font-size:.8rem}.hero h1{font-size:clamp(2rem,7vw,4.3rem);line-height:1.08;margin:12px 0;color:var(--gold);text-shadow:0 4px 24px #ffb52c55}.lead{max-width:700px;margin:18px auto;color:#d8e0f2;font-size:1.08rem}.notice{max-width:760px;margin:24px auto 0;padding:12px 16px;border:1px solid #f4ca6a66;border-radius:12px;background:#4c381c55;color:#ffe8b3;font-size:.9rem}
+section{padding:42px 0;border-top:1px solid #ffffff18}h2{font-size:1.7rem;margin:0 0 20px;color:var(--gold)}h3{margin:0 0 8px;color:#fff}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:linear-gradient(145deg,#182541,#10172a);border:1px solid var(--line);border-radius:16px;padding:20px}.num{font-size:1.9rem;font-weight:900;color:var(--cyan);line-height:1.3}.unit{font-size:.82rem;color:var(--muted)}.spec{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.spec .card{display:flex;justify-content:space-between;align-items:center;gap:12px}.spec strong{font-size:1.2rem;color:var(--gold);white-space:nowrap}
+ul{padding-left:1.2rem;color:#d7e0f2}.links{display:flex;flex-wrap:wrap;gap:12px}.btn{display:inline-block;padding:11px 18px;border-radius:999px;text-decoration:none;font-weight:800;border:1px solid #6ce7ff88;background:#10263a}.btn.primary{background:linear-gradient(100deg,#ffcf64,#ff8f43);color:#251500;border:0}.foot{padding:26px 0 40px;color:var(--muted);font-size:.85rem;border-top:1px solid #ffffff18}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.spec{grid-template-columns:1fr}.nav{align-items:flex-start;flex-direction:column}.nav a{margin:0 14px 0 0}.hero{padding-top:28px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap nav"><div class="brand">PACHI RUSH ARENA</div><nav><a href="#about">ABOUT</a><a href="#spec">SPEC</a><a href="#features">FEATURES</a><a href="#guide">GUIDE</a></nav></div></header>
+<main>
+<div class="wrap hero">
+<img class="poster" src="docs/assets/poster.png" alt="PACHI RUSH ARENA 公式ポスター">
+<div class="eyebrow">CASINO CARD BATTLE SIMULATOR</div>
+<h1>PACHI RUSH ARENA</h1>
+<p class="lead">運命のカード対決。リオン・レイズとともに、通常時のカードバトルからRUSHの連続抽選まで楽しめる、無料のブラウザーシミュレーションゲーム。</p>
+<div class="links" style="justify-content:center">
+<a class="btn primary" href="https://github.com/Hapylon-dev/pachi-rush-arena">ゲーム・ソースを見る</a>
+<a class="btn" href="https://github.com/Hapylon-dev/pachi-rush-arena/blob/main/docs/USER_MANUAL.md">遊び方ガイド</a>
+</div>
+<div class="notice">本作は娯楽目的のシミュレーションです。実在の遊技機の性能・当選・収益を示すものではなく、現金・景品・換金を扱いません。</div>
+</div>
+<section id="about"><div class="wrap"><h2>ABOUT THE GAME</h2><p>通常時の初当たりをきっかけにRUSHへ突入。保留ごとに抽選結果を確定し、カード・宝石・カットインなど多彩な演出で結果を楽しめます。ゲーム結果はログイン不要のランキングに自動投稿されます。</p></div></section>
+<section id="spec"><div class="wrap"><h2>GAME SPEC</h2><div class="grid">
+<div class="card"><div class="num">1/49</div><div class="unit">通常時大当たり確率</div></div>
+<div class="card"><div class="num">100%</div><div class="unit">RUSH突入率</div></div>
+<div class="card"><div class="num">1/32</div><div class="unit">RUSH大当たり確率</div></div>
+<div class="card"><div class="num">80回</div><div class="unit">ST回数</div></div>
+<div class="card"><div class="num">約92.1%</div><div class="unit">ST継続率（理論値）</div></div>
+<div class="card"><div class="num">825発</div><div class="unit">RUSH大当たり平均出玉</div></div>
+</div><p class="unit" style="margin-top:14px">RUSH出玉は150〜1,500発の10段階・各10%。通常時113回転以上の初当たりは3,000発。数値はPRA内のシミュレーション仕様です。</p></div></section>
+<section id="features"><div class="wrap"><h2>FEATURES</h2><div class="grid">
+<article class="card"><h3>運命のカード対決</h3><p>通常時はリオン・レイズと個性豊かなディーラーたちによるカードバトル演出。</p></article>
+<article class="card"><h3>6種類の宝石保留</h3><p>ダイヤモンドからオパールまで、色ごとに異なる期待度を持つRUSH保留。</p></article>
+<article class="card"><h3>4つのRUSH演出モード</h3><p>先バレ・プッシュ・バイブ・サプライズ。それぞれ異なる演出で抽選を盛り上げます。</p></article>
+<article class="card"><h3>結果とRANK</h3><p>TOTAL出玉に応じたF〜SSS+の21段階ランクを表示。</p></article>
+<article class="card"><h3>オンラインランキング</h3><p>ユーザー登録・ログイン不要。RUSH終了後にプレイ結果が自動投稿されます。</p></article>
+<article class="card"><h3>スマートフォン対応</h3><p>ゲーム中もTOTAL出玉とRANKを確認しやすいライブHUDを搭載。</p></article>
+</div></div></section>
+<section id="guide"><div class="wrap"><h2>GUIDE & PROJECT</h2><p>詳しい操作方法、演出の信頼度、出玉振分け、RANK、ランキングの注意事項は公式ガイドをご覧ください。</p><div class="links">
+<a class="btn primary" href="https://github.com/Hapylon-dev/pachi-rush-arena/blob/main/docs/USER_MANUAL.md">公式マニュアル</a>
+<a class="btn" href="https://github.com/Hapylon-dev/pachi-rush-arena/blob/main/docs/SPECIFICATION.md">詳細仕様書</a>
+<a class="btn" href="https://github.com/Hapylon-dev/pachi-rush-arena/blob/main/docs/DEPLOYMENT_SECURITY.md">ランキング・セキュリティ</a>
+<a class="btn" href="https://github.com/Hapylon-dev/pachi-rush-arena">GitHubリポジトリ</a>
+</div><p class="unit" style="margin-top:18px">ランキングは匿名・自己申告型です。ブラウザー側で処理される結果の改変やスパムを完全に防止するものではありません。</p></div></section>
+</main>
+<footer class="foot"><div class="wrap">© PACHI RUSH ARENA · Version 0.4.19 · Updated 2026-12-22</div></footer>
+</body></html>
