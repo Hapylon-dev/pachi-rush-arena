@@ -2371,7 +2371,7 @@ GAME_HTML = textwrap.dedent(
         else if (state.rushHits === 50) streakTitle = '✨ 50連達成・神話級!!';
         else if (state.rushHits === 100) streakTitle = '🏆 100連達成・PRA LEGEND!!';
 
-        showRushResultMessage(`${streakTitle} +${finalPayout.toLocaleString()}発！ST80回再セット！`, 4500);
+        showRushResultMessage(`${streakTitle} +${finalPayout.toLocaleString()}発！ST80回再セット！`, 2000);
         subPrompt.textContent = '';
         SFX.dartStick();
 
@@ -2851,7 +2851,7 @@ st.markdown(
     "<h2 style='text-align:center;margin-bottom:0.2rem;color:#facc15;'>♠ PACHI RUSH ARENA</h2>",
     unsafe_allow_html=True,
 )
-st.caption("娯楽目的のシミュレーションゲームです。RUSH終了時にゲーム結果がランキングへ自動登録されます。個人情報・機密情報は入力しないでください。利用上の注意・免責事項は「遊び方ガイド」をご確認ください。")
+st.caption("娯楽目的のシミュレーションゲームです。RUSH終了時にゲーム結果がランキングへ自動登録されます。利用上の注意・免責事項は「遊び方ガイド」をご確認ください。")
 
 tab_titles = ["🎰 ゲームプレイ", "🏆 ランキング", "📊 スペック・シミュレーション", "📖 遊び方ガイド"]
 tab_game, tab_ranking, tab_spec, tab_guide = st.tabs(tab_titles)
