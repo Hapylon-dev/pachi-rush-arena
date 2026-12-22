@@ -43,8 +43,7 @@ def get_supabase_config() -> tuple[str, str]:
         key = str(cfg.get("publishable_key", cfg.get("anon_key", ""))).strip()
     except Exception:
         return "", ""
-    # Browser iframeへ渡す前に、secret keyとlegacy service_role JWTを拒否する。
-    if not url.startswith("https://") or not key or is_service_role_key(key):
+    if not url.startswith("https://") or not key or key.startswith("sb_secret_"):
         return "", ""
     return url, key
 
@@ -302,6 +301,14 @@ GAME_HTML = textwrap.dedent(
       }
 
       /* 上部ステータスバー */
+      .hud-sticky {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        padding: 8px 0 2px;
+        background: linear-gradient(180deg, rgba(7,9,19,.98), rgba(7,9,19,.92));
+        backdrop-filter: blur(12px);
+      }
       .hud {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -958,20 +965,29 @@ GAME_HTML = textwrap.dedent(
     </head>
     <body>
     <div class="cabinet" id="cabinet">
-      <!-- 常時確認できるライブHUD -->
-      <div class="live-hud" aria-live="polite">
-        <div class="live-hud-main">
-          <div class="live-stat live-state"><span>状態</span><b id="hudState">通常時</b></div>
-          <div class="live-stat"><span>回転数</span><b id="hudSpins">0</b></div>
-          <div class="live-stat"><span>RUSH連チャン</span><b id="hudHits">0回</b></div>
-          <div class="live-stat live-total"><span>TOTAL出玉</span><b id="hudTotal">0発</b></div>
+      <!-- HUD -->
+      <div class="hud">
+        <div class="hud-card">
+          <div class="hud-label">状態 / ST残</div>
+          <div class="hud-val" id="hudState">通常時</div>
         </div>
-        <div class="live-rank">
-          <div class="live-rank-head"><b id="rankProgressLabel">RANK F</b><span id="rankProgressRemaining">次のランクまで300発</span></div>
-          <div class="rank-progress-track"><div class="rank-progress-fill" id="rankProgressFill"></div></div>
+        <div class="hud-card">
+          <div class="hud-label">回転数</div>
+          <div class="hud-val" id="hudSpins">0</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">RUSH連チャン</div>
+          <div class="hud-val" id="hudHits">0 回</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">TOTAL出玉</div>
+          <div class="hud-val" id="hudTotal">0 発</div>
         </div>
       </div>
-      <div class="live-hud-spacer" aria-hidden="true"></div>
+      <div class="rank-progress" aria-live="polite">
+        <div class="rank-progress-head"><span id="rankProgressLabel">現在のRANK：F</span><span id="rankProgressRemaining">次のランクまで 300発</span></div>
+        <div class="rank-progress-track"><div class="rank-progress-fill" id="rankProgressFill"></div></div>
+      </div>
 
       <!-- モード・音量は折りたたみ可能にし、ゲーム画面の表示領域を確保 -->
       <details class="mode-settings">
@@ -3003,113 +3019,7 @@ with tab_ranking:
                     st.session_state["ranking_page"] = ranking_page + 1
                     st.rerun()
             if page_result["rows"]:
-                ranking_df = pd.DataFrame(page_result["rows"])
-                st.markdown("""
-                <style>
-                .pra-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px}
-                .pra-medal{border-radius:16px;padding:14px 8px;text-align:center;border:1px solid #64748b;background:linear-gradient(160deg,#18243b,#0b1020);box-shadow:0 8px 22px #0005}
-                .pra-medal.gold{border:2px solid #facc15;background:linear-gradient(160deg,#60440d,#211a0a 78%)}
-                .pra-medal.silver{border:2px solid #cbd5e1;background:linear-gradient(160deg,#475569,#151d2b 78%)}
-                .pra-medal.bronze{border:2px solid #c08457;background:linear-gradient(160deg,#713f25,#1d1511 78%)}
-                .pra-medal .medal{font-size:30px;line-height:1.2}.pra-medal .place{font-size:12px;font-weight:900;letter-spacing:.12em;color:#e2e8f0}
-                .pra-medal .score{font-size:clamp(17px,2.5vw,25px);font-weight:1000;color:#fff;margin:7px 0 3px}
-                .pra-medal .rank{font-size:13px;font-weight:900;color:#fde68a}.pra-medal .meta{font-size:11px;line-height:1.5;color:#cbd5e1;margin-top:6px}
-                .pra-top10{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 16px}
-                .pra-toprow{display:flex;align-items:center;gap:10px;border:1px solid #334155;border-radius:11px;padding:9px 11px;background:linear-gradient(100deg,#17243b,#0c1222)}
-                .pra-toprow .num{font-size:18px;font-weight:1000;color:#93c5fd;min-width:28px}.pra-toprow .detail{min-width:0;flex:1}.pra-toprow .payout{font-size:16px;font-weight:900;color:#f8fafc}.pra-toprow .sub{font-size:11px;line-height:1.5;color:#94a3b8;margin-top:2px}.pra-toprow .ranktag{font-size:12px;font-weight:900;color:#fde68a}
-                @media(max-width:520px){.pra-podium{gap:5px}.pra-medal{padding:10px 4px}.pra-medal .medal{font-size:24px}.pra-top10{grid-template-columns:1fr}}
-                </style>
-                """, unsafe_allow_html=True)
-                def _val(row, key, default="—"):
-                    value = row.get(key, default)
-                    return html.escape(str(value)) if value not in (None, "") else default
-                def _rank_number(row):
-                    match = re.search(r"\d+", str(row.get("順位", "")))
-                    return int(match.group()) if match else 999999
-                top10 = [row for row in page_result["rows"] if _rank_number(row) <= 10]
-                podium = { _rank_number(row): row for row in top10 if _rank_number(row) <= 3 }
-                if podium:
-                    cards = []
-                    for place, medal, css in [(2, "🥈", "silver"), (1, "🥇", "gold"), (3, "🥉", "bronze")]:
-                        row = podium.get(place)
-                        if row is None: continue
-                        cards.append(f'<div class="pra-medal {css}"><div class="medal">{medal}</div><div class="place">{_val(row,"順位")}</div><div class="score">{_val(row,"総獲得出玉")}</div><div class="rank">RANK {_val(row,"RANK")}</div><div class="meta">{_val(row,"連チャン数")} ・ {_val(row,"初当たり回転数")}<br>{_val(row,"プレイ日時")}</div></div>')
-                    st.markdown('<div class="pra-podium">'+''.join(cards)+'</div>', unsafe_allow_html=True)
-                challengers = [row for row in top10 if 4 <= _rank_number(row) <= 10]
-                if challengers:
-                    rows_html=[]
-                    for row in challengers:
-                        rows_html.append(f'<div class="pra-toprow"><div class="num">{_val(row,"順位")}</div><div class="detail"><div class="payout">{_val(row,"総獲得出玉")}</div><div class="sub">{_val(row,"連チャン数")} ・ 初当たり {_val(row,"初当たり回転数")}<br>{_val(row,"プレイ日時")}</div></div><div class="ranktag">RANK {_val(row,"RANK")}</div></div>')
-                    st.markdown('<div style="font-weight:900;color:#facc15;margin:8px 0">🔥 TOP10 CHALLENGE — あと一歩で上位ランク！</div><div class="pra-top10">'+''.join(rows_html)+'</div>', unsafe_allow_html=True)
-                remaining_rows = sorted(
-                    [row for row in page_result["rows"] if _rank_number(row) > 10],
-                    key=_rank_number,
-                )
-                if remaining_rows:
-                    def _band_for(rank_no):
-                        # 1ページ50件の区切りと一致する順位帯を表示する。
-                        page_start = ((max(rank_no, 1) - 1) // 50) * 50 + 1
-                        if page_start == 1:
-                            page_start = 11  # TOP10は上部の専用表示に分離
-                        return (f"{page_start:,}位〜", f"band-{page_start}")
-
-                    groups = {}
-                    for row in remaining_rows:
-                        group_label, group_class = _band_for(_rank_number(row))
-                        groups.setdefault((group_label, group_class), []).append(row)
-
-                    cards_html = []
-                    for (group_label, group_class), group_rows in groups.items():
-                        cards_html.append(
-                            f'<section class="pra-rank-band {group_class}">'
-                            f'<div class="pra-rank-band-title"><span>{group_label}</span>'
-                            f'<small>{len(group_rows)}件</small></div><div class="pra-rank-grid">'
-                        )
-                        for row in group_rows:
-                            rank_no = _rank_number(row)
-                            cards_html.append(
-                                f'<article class="pra-rank-card">'
-                                f'<div class="pra-rank-number"><small>RANKING</small><b>{rank_no:02d}</b></div>'
-                                f'<div class="pra-rank-detail"><div class="pra-rank-score">{_val(row,"総獲得出玉")}</div>'
-                                f'<div class="pra-rank-meta">{_val(row,"連チャン数")} ・ 初当たり {_val(row,"初当たり回転数")}</div>'
-                                f'<div class="pra-rank-date">{_val(row,"プレイ日時")}</div></div>'
-                                f'<div class="pra-rank-grade">RANK<br><b>{_val(row,"RANK")}</b></div>'
-                                f'</article>'
-                            )
-                        cards_html.append('</div></section>')
-                    st.markdown(
-                        """
-                        <style>
-                        .pra-rank-band{margin:14px 0 18px}
-                        .pra-rank-band-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;padding:8px 11px;border-radius:10px;background:linear-gradient(90deg,#17243b,#11182b);border-left:4px solid #38bdf8;color:#e2e8f0;font-weight:1000}
-                        .pra-rank-band-title small{font-size:11px;color:#94a3b8}
-                        .pra-rank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-                        .pra-rank-card{display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border-radius:12px;border:1px solid #334155;background:linear-gradient(120deg,#17243b,#0b1222);box-shadow:0 4px 12px #0003}
-                        .pra-rank-number{width:42px;flex:0 0 42px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:9px;padding:5px 2px;background:#233653;color:#bfdbfe}
-                        .pra-rank-number small{font-size:7px;letter-spacing:.04em;color:#93c5fd;font-weight:900}
-                        .pra-rank-number b{font-size:20px;line-height:1.1;font-weight:1000}
-                        .pra-rank-detail{min-width:0;flex:1}
-                        .pra-rank-score{font-size:clamp(14px,2vw,18px);font-weight:1000;color:#f8fafc;white-space:nowrap}
-                        .pra-rank-meta{font-size:10px;color:#cbd5e1;margin-top:3px}
-                        .pra-rank-date{font-size:9px;color:#94a3b8;margin-top:2px}
-                        .pra-rank-grade{flex:0 0 42px;text-align:center;font-size:8px;line-height:1.4;color:#94a3b8;font-weight:900}
-                        .pra-rank-grade b{font-size:13px;color:#fde68a}
-                        .band-near .pra-rank-band-title{border-left-color:#38bdf8}
-                        .band-21 .pra-rank-band-title{border-left-color:#818cf8}
-                        .band-31 .pra-rank-band-title{border-left-color:#a78bfa}
-                        .band-41 .pra-rank-band-title{border-left-color:#c084fc}
-                        .band-51 .pra-rank-band-title{border-left-color:#2dd4bf}
-                        .band-61 .pra-rank-band-title{border-left-color:#34d399}
-                        .band-81 .pra-rank-band-title{border-left-color:#64748b}
-                        .band-51 .pra-rank-number,.band-61 .pra-rank-number,.band-81 .pra-rank-number{background:#1b2937;color:#a7f3d0}
-                        @media(max-width:620px){.pra-rank-grid{grid-template-columns:1fr;gap:6px}.pra-rank-card{padding:8px}.pra-rank-score{font-size:15px}}
-                        </style>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-                    st.markdown(''.join(cards_html), unsafe_allow_html=True)
-                elif not top10:
-                    st.dataframe(ranking_df, hide_index=True, width="stretch")
+                st.dataframe(page_result["rows"], hide_index=True, width="stretch")
             else:
                 st.info("条件に一致する記録はありません。")
             st.caption("同じ日時・出玉の記録が複数ある場合、本人の記録を一意に特定できないことがあります。")
@@ -3119,6 +3029,9 @@ with tab_guide:
     if not manual_path.exists():
         st.error("遊び方ガイドのファイル（docs/USER_MANUAL.md）が見つかりません。リポジトリ内の配置を確認してください。")
     else:
+        poster_path = manual_path.parent / "assets" / "poster.png"
+        if poster_path.exists():
+            st.image(str(poster_path), caption="PACHI RUSH ARENA", use_container_width=True)
         manual_text = manual_path.read_text(encoding="utf-8")
         st.markdown("""
         <style>

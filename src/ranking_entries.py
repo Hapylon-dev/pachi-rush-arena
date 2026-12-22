@@ -32,6 +32,22 @@ def is_service_role_key(key: str) -> bool:
 
 
 
+def is_service_role_key(key: str) -> bool:
+    """Return True for Supabase secret keys and legacy service_role JWTs."""
+    key = str(key or "").strip()
+    if key.startswith("sb_secret_"):
+        return True
+    parts = key.split(".")
+    if len(parts) != 3:
+        return False
+    import base64
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+    except Exception:
+        return False
+    return isinstance(payload, dict) and payload.get("role") == "service_role"
+
+
 def _validate(url: str, key: str) -> tuple[str, str]:
     parsed = urlsplit(url.strip())
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
