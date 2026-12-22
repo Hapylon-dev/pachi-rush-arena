@@ -29,7 +29,7 @@ from src.spec import (
     normal_first_hit_band_probability,
 )
 from src.simulation import run_million_simulation
-from src.ranking_entries import fetch_entries
+from src.ranking_entries import fetch_entries, is_service_role_key
 
 
 def get_supabase_config() -> tuple[str, str]:
@@ -40,7 +40,9 @@ def get_supabase_config() -> tuple[str, str]:
         key = str(cfg.get("publishable_key", cfg.get("anon_key", ""))).strip()
     except Exception:
         return "", ""
-    if not url.startswith("https://") or not key or key.startswith("sb_secret_"):
+    # These credentials are injected into the browser iframe. Reject both
+    # modern secret keys and legacy service_role JWTs before client exposure.
+    if not url.startswith("https://") or not key or is_service_role_key(key):
         return "", ""
     return url, key
 
