@@ -298,6 +298,14 @@ GAME_HTML = textwrap.dedent(
       }
 
       /* 上部ステータスバー */
+      .hud-sticky {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        padding: 8px 0 2px;
+        background: linear-gradient(180deg, rgba(7,9,19,.98), rgba(7,9,19,.92));
+        backdrop-filter: blur(12px);
+      }
       .hud {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -835,6 +843,7 @@ GAME_HTML = textwrap.dedent(
     </head>
     <body>
     <div class="cabinet" id="cabinet">
+      <div class="hud-sticky">
       <!-- HUD -->
       <div class="hud">
         <div class="hud-card">
@@ -857,6 +866,7 @@ GAME_HTML = textwrap.dedent(
       <div class="rank-progress" aria-live="polite">
         <div class="rank-progress-head"><span id="rankProgressLabel">現在のRANK：F</span><span id="rankProgressRemaining">次のランクまで 300発</span></div>
         <div class="rank-progress-track"><div class="rank-progress-fill" id="rankProgressFill"></div></div>
+      </div>
       </div>
 
       <!-- モード＆サウンド -->
@@ -2474,7 +2484,7 @@ with tab_ranking:
                 st.session_state["ranking_page"] = 1
                 st.rerun()
         try:
-            ranking_page = min(max(int(st.session_state.get("ranking_page", 1)), 1), 10000)
+            ranking_page = max(int(st.session_state.get("ranking_page", 1)), 1)
             page_result = get_cached_rankings(supabase_url, supabase_anon_key, ranking_page, filter_payout, filter_date)
         except Exception:
             page_result = None
@@ -2499,6 +2509,9 @@ with tab_ranking:
                     st.session_state["ranking_page"] = ranking_page + 1
                     st.rerun()
             if page_result["rows"]:
+                first_rank = (ranking_page - 1) * 50 + 1
+                last_rank = min(ranking_page * 50, total_rows)
+                st.subheader(f"{first_rank:,}位〜{last_rank:,}位")
                 st.dataframe(page_result["rows"], hide_index=True, width="stretch")
             else:
                 st.info("条件に一致する記録はありません。")
