@@ -46,7 +46,7 @@ def _validate(url: str, key: str) -> tuple[str, str]:
 def fetch_entries(url: str, key: str, page: int = 1, payout: int | None = None,
                   played_on: date | None = None, timeout: float = 8.0) -> dict[str, Any]:
     base, key = _validate(url, key)
-    if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page <= 10000:
+    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
         raise ValueError("Invalid page")
     params: dict[str, str] = {
         "select": "id,created_at,total_payout,total_spins,rush_hits",
