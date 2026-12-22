@@ -1726,7 +1726,7 @@ GAME_HTML = textwrap.dedent(
       const rushResultMessage = document.getElementById('rushResultMessage');
       let rushResultMessageTimer = null;
 
-      function showRushResultMessage(message, duration = 4500) {
+      function showRushResultMessage(message, duration = 2000) {
         if (!rushResultMessage) return;
         if (rushResultMessageTimer) clearTimeout(rushResultMessageTimer);
         rushResultMessage.textContent = message;
