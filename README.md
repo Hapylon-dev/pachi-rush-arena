@@ -1,6 +1,8 @@
 # PACHI RUSH ARENA
 
 ## 🎮 今すぐプレイ
+
+![PACHI RUSH ARENA ポスター](docs/assets/poster.png)
 ### [▶ PACHI RUSH ARENA をプレイする](https://pachi-rush-arena.streamlit.app/)
 
 **パチンコ未経験者でも楽しめる、無料のブラウザーゲーム「PACHI RUSH ARENA」！**
