@@ -1,3 +1,5 @@
+> **公式サイト:** [公式サイト（GitHub Pages）](https://hapylon-dev.github.io/pachi-rush-arena/)
+
 > **0.4.19**: ポスターをガイド内に表示し、スマートフォン向けTOTAL出玉表示とランキング順位帯を改善。ガイドの旧記述を整理しました。
 
 # PACHI RUSH ARENA — 0.4.19 カジノカードバトル
