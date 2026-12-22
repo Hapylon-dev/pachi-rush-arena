@@ -16,24 +16,30 @@ from urllib.request import Request, urlopen
 PAGE_SIZE = 50
 
 
+def is_service_role_key(key: str) -> bool:
+    """Return True for Supabase secret keys and legacy service_role JWTs."""
+    key = str(key or "").strip()
+    if key.startswith("sb_secret_"):
+        return True
+    parts = key.split(".")
+    if len(parts) != 3:
+        return False
+    import base64
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+    except Exception:
+        return False
+    return isinstance(payload, dict) and payload.get("role") == "service_role"
+
+
 def _validate(url: str, key: str) -> tuple[str, str]:
     parsed = urlsplit(url.strip())
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
             or parsed.query or parsed.fragment or parsed.path not in ("", "/")):
         raise ValueError("Supabase URL must be a base HTTPS URL")
     key = key.strip()
-    if not key or key.startswith("sb_secret_"):
-        raise ValueError("A public Supabase key is required")
-    # Reject legacy service_role JWTs.
-    parts = key.split(".")
-    if len(parts) == 3:
-        import base64
-        try:
-            payload = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
-        except Exception:
-            payload = {}
-        if isinstance(payload, dict) and payload.get("role") == "service_role":
-            raise ValueError("service_role key is not permitted")
+    if not key or is_service_role_key(key):
+        raise ValueError("A public Supabase key is required; secret/service_role keys are forbidden")
     return url.strip().rstrip("/"), key
 
 
