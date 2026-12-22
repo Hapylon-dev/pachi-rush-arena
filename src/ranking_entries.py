@@ -15,6 +15,22 @@ from urllib.request import Request, urlopen
 
 PAGE_SIZE = 50
 
+def is_service_role_key(key: str) -> bool:
+    """Return True for Supabase secret keys and legacy service_role JWTs."""
+    key = str(key or "").strip()
+    if key.startswith("sb_secret_"):
+        return True
+    parts = key.split(".")
+    if len(parts) != 3:
+        return False
+    import base64
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+    except Exception:
+        return False
+    return isinstance(payload, dict) and payload.get("role") == "service_role"
+
+
 
 def _validate(url: str, key: str) -> tuple[str, str]:
     parsed = urlsplit(url.strip())
@@ -22,30 +38,21 @@ def _validate(url: str, key: str) -> tuple[str, str]:
             or parsed.query or parsed.fragment or parsed.path not in ("", "/")):
         raise ValueError("Supabase URL must be a base HTTPS URL")
     key = key.strip()
-    if not key or key.startswith("sb_secret_"):
-        raise ValueError("A public Supabase key is required")
-    # Reject legacy service_role JWTs.
-    parts = key.split(".")
-    if len(parts) == 3:
-        import base64
-        try:
-            payload = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
-        except Exception:
-            payload = {}
-        if isinstance(payload, dict) and payload.get("role") == "service_role":
-            raise ValueError("service_role key is not permitted")
+    if not key or is_service_role_key(key):
+        raise ValueError("A public Supabase key is required; secret/service_role keys are forbidden")
     return url.strip().rstrip("/"), key
 
 
 def fetch_entries(url: str, key: str, page: int = 1, payout: int | None = None,
                   played_on: date | None = None, timeout: float = 8.0) -> dict[str, Any]:
     base, key = _validate(url, key)
-    if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page <= 10000:
+    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
         raise ValueError("Invalid page")
     params: dict[str, str] = {
         "select": "id,created_at,total_payout,total_spins,rush_hits",
         "order": "total_payout.desc,created_at.desc,id.asc",
         "limit": str(PAGE_SIZE),
+        "offset": str((page - 1) * PAGE_SIZE),
     }
     if payout is not None:
         params["total_payout"] = f"eq.{int(payout)}"
@@ -58,15 +65,22 @@ def fetch_entries(url: str, key: str, page: int = 1, payout: int | None = None,
     start_row = (page - 1) * PAGE_SIZE
     req = Request(f"{base}/rest/v1/ranking_entries?{urlencode(params)}", headers={
         "apikey": key, "Authorization": f"Bearer {key}", "Accept": "application/json",
-        "Range-Unit": "items", "Range": f"{start_row}-{start_row + PAGE_SIZE - 1}",
         "Prefer": "count=exact",
     })
     try:
         with urlopen(req, timeout=timeout) as response:
             rows = json.loads(response.read().decode("utf-8"))
             content_range = response.headers.get("Content-Range", "")
-    except (HTTPError, URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise RuntimeError("Supabase ranking read failed") from exc
+    except HTTPError as exc:
+        try:
+            detail = exc.read().decode("utf-8", errors="replace")[:500]
+        except Exception:
+            detail = str(exc)
+        raise RuntimeError(f"Supabase ranking read failed (HTTP {exc.code}): {detail}") from exc
+    except (URLError, TimeoutError) as exc:
+        raise RuntimeError(f"Supabase ranking connection failed: {getattr(exc, 'reason', str(exc))}") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Supabase ranking response was not valid JSON") from exc
     if not isinstance(rows, list):
         raise RuntimeError("Unexpected Supabase response")
     match = re.search(r"/(\d+)$", content_range)

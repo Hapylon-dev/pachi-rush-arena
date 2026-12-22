@@ -1,16 +1,20 @@
 # PRA ランキング接続・公開時のセキュリティ運用
 
-## 0.3.6-dev のランキング仕様
+**更新日：2026-12-22**
 
-- ユーザー登録・ログインなしで誰でも投稿できます。
-- RUSH終了後、リザルト表示後に出玉・通常時回転数を `public.ranking_entries` へ自動保存します。出玉の大小を問わず全遊技結果が対象です。
-- ランキングは出玉順に表示します。日時・出玉の条件で記録を検索できます。
-- 個人名、メールアドレス、ログインIDは収集しません。
-- 「自分の記録」は、登録日と出玉の組み合わせで探す方式です。本人確認を行わないため、同じ条件の記録が複数ある場合は一意に特定できません。
+## 1. 現行アプリのデータ送信
 
-## Supabase設定
+- ユーザー登録・ログインは不要です。
+- RUSH終了後、遊技結果が自動でランキング投稿処理へ送信されます。
+- 投稿対象はTOTAL出玉、通常時回転数、RUSH連チャン数、重複投稿防止用ID等です。
+- ランキングにはゲーム結果と登録日時が表示されます。
+- アプリは氏名・住所・電話番号・メールアドレス・パスワード等の入力欄を設けていません。
+- 結果PNGはブラウザー内で生成され、利用者が保存操作をした場合に端末へ保存されます。
+- X共有は利用者が操作した場合に投稿作成画面を開きます。自動投稿はしません。
 
-`.streamlit/secrets.toml` に以下を設定します。ファイルはGit・ZIPに含めません。
+## 2. 公開キーとSecrets
+
+Streamlit SecretsにはSupabase URLとPublishable API Key（または旧形式のanon key）のみを設定します。
 
 ```toml
 [supabase]
@@ -18,43 +22,41 @@ url = "https://YOUR_PROJECT.supabase.co"
 publishable_key = "YOUR_PUBLISHABLE_KEY"
 ```
 
-旧形式の公開 anon key を使う場合は `anon_key` でも読み込みます。`sb_secret_` / `service_role` キーやデータベースパスワードは絶対に設定しないでください。Publishable key はブラウザーへ渡る公開用キーです。
+- `sb_secret_`で始まるSecret API key、旧`service_role` key、データベースパスワードはブラウザーやStreamlit Secretsの公開用設定へ入れないでください。
+- Publishable/anon keyは公開前提のキーです。安全性はRLS、Edge Function、RPCの権限設定と組み合わせて確保します。
+- `.streamlit/secrets.toml`、`.env`等の秘密情報ファイルをGitHubへコミットしないでください。
+- 公開キーであっても、キー文字列やSecrets画面のスクリーンショットをSNS等へ投稿する必要はありません。
 
-## SQL
+## 3. サーバー側で確認する項目
 
-Supabase SQL Editorで `supabase/ranking_entries_release.sql` を実行します。既存の `ranking_entries` テーブルを利用し、既存データは削除しません。実行後、Table Editorで `id`, `created_at`, `total_payout`, `total_spins` の列があることを確認してください。
+ランキング投稿はEdge Function `pra-submit-ranking`を経由します。次の項目はSupabase管理画面で実設定を確認してください。
 
-## 重要な制約
+1. `public.ranking_entries` のRLSが有効であること。
+2. 一般ユーザーに不要なUPDATE/DELETE権限を与えていないこと。
+3. 投稿Edge Functionが受信値の型・範囲・必須項目を検証していること。
+4. 投稿頻度制限、重複投稿防止、異常投稿への対処が設定されていること。
+5. RPCを一般ユーザーが直接不正に実行できないように権限が制御されていること。
+6. Secret/service_role keyがクライアントへ返されていないこと。
 
-この初回版は、ブラウザーで確定したスコアをそのまま投稿する自己申告型ランキングです。ユーザーは開発者ツール等で送信値を変更できるため、不正投稿を完全には防止できません。また、匿名公開INSERTはスパム投稿のリスクがあります。公開後に規模が大きくなる場合は、サーバー側検証API、レート制限、監査ログ、異常投稿の非表示・削除手順を追加してください。
+この配布ZIPにはSupabase SQLおよびEdge Functionの実装ソースは含まれていません。したがって、上記の本番設定が正しいことをこのZIPだけで証明することはできません。
 
-RLSでは一般ユーザーにSELECT/INSERTのみを許可し、UPDATE/DELETEは許可しません。Secret/service_roleキーをブラウザーへ出してはいけません。
+## 4. ランキングの限界
 
-- 自動登録の重複防止には `submission_id` の一意インデックスを使用します。既存SQLを実行済みの場合は `supabase/ranking_auto_submit_migration.sql` を追加実行してください。
+ランキングはログイン不要の匿名・自己申告型です。ゲームの抽選と結果はブラウザー側で処理されるため、利用者が開発者ツール等で送信値を改変する可能性があります。Edge Functionを経由しても、サーバー側でゲーム全体を再計算・検証しない限り、不正スコアを完全には防止できません。
 
+不正投稿やスパムを完全に防止できると案内しないでください。競技性を強化する場合は、サーバー権威型の抽選・結果検証、レート制限、監査ログ、通報・非表示手順が別途必要です。
 
-### PRA 0.3.7 ランキング更新
-Supabase SQL Editorで `supabase/ranking_auto_submit_migration.sql` を一度実行してください。この更新では旧形式のランキング行を削除し、初当たり回転数・連チャン数を含む新形式でランキングを再開します。Streamlit CloudのSecretsには `[supabase]` の `url` と `publishable_key` を設定します。`sb_secret_` で始まるSecret API keyやservice_role keyは絶対に設定しないでください。
+## 5. 既存環境を更新するときの注意
 
+- **稼働中のランキングに対して、過去のSQLやマイグレーションを内容未確認のまま再実行しないでください。**
+- 既存データを削除・初期化する`TRUNCATE`、`DELETE`、テーブル再作成を含むSQLは実行しないでください。
+- 現行のSupabase構成・RLS・Edge Function・RPCを確認し、必要な場合はバックアップを取得してから、差分と影響を確認してください。
+- このZIPにはSQLファイルとEdge Functionソースが含まれていません。ファイル名だけを根拠にSQLを実行しないでください。
+- エラーが出た場合は、HTTPステータスとエラー本文を確認します。エラーを見ずにSQL Editorへ追加SQLを投入しないでください。
 
-## 0.3.8 Edge Function投稿経路
+## 6. 参考資料
 
-- ランキング投稿は `https://<PROJECT_REF>.supabase.co/functions/v1/pra-submit-ranking` を呼び出します。
-- ブラウザーから `public.ranking_entries` へ直接INSERTしません。Edge Functionが受け取った値を `public.pra_submit_ranking` RPCへ渡します。
-- Streamlit Secretsは従来どおり `[supabase]` の `url` と `publishable_key`（または旧形式の `anon_key`）を使用します。ブラウザーへ渡すのはPublishable/anon公開キーのみです。
-- Edge Functionの `SUPABASE_URL`、`SUPABASE_SECRET_KEYS`（または関数実装が参照するサーバー側Secret）はSupabaseの予約済み環境変数を使用し、値をStreamlitやブラウザーへコピーしないでください。
-- Edge Function `pra-submit-ranking` がデプロイ済みであり、JWT legacy verificationをOFFにした状態で利用してください。関数内の検証とDB RPC権限が実際に設定済みであることを確認してから本番テストしてください。
-- `supabase/ranking_auto_submit_migration.sql` は既存データをTRUNCATEする記述を含むため、再実行禁止です。既存ランキング行を削除しないでください。
+- Streamlit Community Cloud — Manage your app / App hibernation: https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app
+- Streamlit Community Cloud — Trust and Security: https://docs.streamlit.io/deploy/streamlit-community-cloud/get-started/trust-and-security
 
-### 投稿リクエスト
-
-```json
-{
-  "submission_id": "UUID",
-  "total_payout": 12000,
-  "total_spins": 35,
-  "rush_hits": 8
-}
-```
-
-成功応答は `{"ok":true,"reason":"submitted"}`、重複は `{"ok":true,"reason":"duplicate"}`、回数制限はHTTP 429、入力不正はHTTP 400を想定します。
+本書は配布ソースの確認可能範囲を説明するものです。Supabase管理画面の実際の設定・ログ・アクセス権を保証するものではありません。

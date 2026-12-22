@@ -39,12 +39,12 @@ def normal_first_hit_band_probability(low: int, high: int) -> float:
 # 指定した表示信頼度になるよう、当たり/ハズレ別の出現重みを校正する。
 NORMAL_REACH_MISS_PROBABILITIES: Dict[str, float] = {"sakibare": 0.14, "quick": 0.04}
 NORMAL_FISH_CUE_SPECS: List[Dict[str, object]] = [
-    {"name": "小アジの群れ", "icon": "🐟", "stars": "★☆☆☆☆", "confidence": 0.05},
-    {"name": "荒波のメカジキ", "icon": "🗡️🐟", "stars": "★★☆☆☆", "confidence": 0.10},
-    {"name": "深海のダイオウイカ", "icon": "🦑", "stars": "★★★☆☆", "confidence": 0.25},
-    {"name": "幻影の巨大マグロ", "icon": "🐟✨", "stars": "★★★★☆", "confidence": 0.55},
-    {"name": "深海の幻影ジンベエザメ", "icon": "🦈", "stars": "★★★★½", "confidence": 0.80},
-    {"name": "黄金の龍王リヴァイアサン", "icon": "🐉", "stars": "★★★★★", "confidence": 0.95},
+    {"name": "ロイヤル・エンペラー", "alias": "絶対王者のディーラー", "icon": "♠", "stars": "★☆☆☆☆☆", "confidence": 0.05, "tier": "最恐のラスボス"},
+    {"name": "ブラック・エース", "alias": "無敗のハイローラー", "icon": "A", "stars": "★★☆☆☆☆", "confidence": 0.10, "tier": "格上・難敵"},
+    {"name": "アイアン・シャッフル", "alias": "冷徹なカウントマスター", "icon": "♣", "stars": "★★★☆☆☆", "confidence": 0.25, "tier": "勝負どころ"},
+    {"name": "クリムゾン・ジャッジ", "alias": "闇のピットボス", "icon": "♦", "stars": "★★★★☆☆", "confidence": 0.55, "tier": "チャンス"},
+    {"name": "ゴールド・ジョーカー", "alias": "ブラフ常習犯", "icon": "J", "stars": "★★★★★☆", "confidence": 0.80, "tier": "激アツ"},
+    {"name": "ルーキー・シャッフル", "alias": "酔いどれの駆け出しディーラー", "icon": "★", "stars": "★★★★★★", "confidence": 0.95, "tier": "ほぼ確"},
 ]
 NORMAL_RED_CUTIN_ON_HIT: float = 0.45
 NORMAL_RED_CUTIN_ON_MISS: float = 0.25
@@ -125,8 +125,10 @@ RUSH_PAYOUT_COLORS: Dict[int, Tuple[str, str]] = {
 }
 
 # 保留色の表示信頼度は指定の5段階。出現割合を調整して加重平均1/32を維持。
-_RESERVE_BASE_NONWHITE = [0.0170, 0.0055, 0.0020, 0.0005]
-_RESERVE_CONFIDENCES = [0.01, 0.15, 0.45, 0.90, 1.00]
+# 6種類の宝石保留。ルビー（赤）は70%、シトリン（金）は90%の演出信頼度。
+# 出現割合は全体の加重平均が従来どおり1/32になるよう正規化する。
+_RESERVE_BASE_NONWHITE = [0.0170, 0.0055, 0.0020, 0.0010, 0.0005]
+_RESERVE_CONFIDENCES = [0.01, 0.15, 0.45, 0.70, 0.90, 1.00]
 _RESERVE_SCALE = (1 / RUSH_PROB_DENOM - _RESERVE_CONFIDENCES[0]) / (
     sum(w * p for w, p in zip(_RESERVE_BASE_NONWHITE, _RESERVE_CONFIDENCES[1:]))
     - sum(_RESERVE_BASE_NONWHITE) * _RESERVE_CONFIDENCES[0]
@@ -139,8 +141,9 @@ RESERVE_COLOR_SPECS: List[Dict[str, object]] = [
     {"key": "white", "label": "白", "hex": "#e2e8f0", "prob": _RESERVE_PROBABILITIES[0], "hit_rate": 0.01},
     {"key": "blue",  "label": "青", "hex": "#38bdf8", "prob": _RESERVE_PROBABILITIES[1], "hit_rate": 0.15},
     {"key": "green", "label": "緑", "hex": "#4ade80", "prob": _RESERVE_PROBABILITIES[2], "hit_rate": 0.45},
-    {"key": "red",   "label": "赤", "hex": "#fb7185", "prob": _RESERVE_PROBABILITIES[3], "hit_rate": 0.90},
-    {"key": "rainbow", "label": "虹", "hex": "#facc15", "prob": _RESERVE_PROBABILITIES[4], "hit_rate": 1.00},
+    {"key": "red",   "label": "赤", "hex": "#fb7185", "prob": _RESERVE_PROBABILITIES[3], "hit_rate": 0.70},
+    {"key": "gold",  "label": "金", "hex": "#fbbf24", "prob": _RESERVE_PROBABILITIES[4], "hit_rate": 0.90},
+    {"key": "rainbow", "label": "虹", "hex": "#c084fc", "prob": _RESERVE_PROBABILITIES[5], "hit_rate": 1.00},
 ]
 
 # 専用演出条件付き確率: P(演出|当たり)=1/2, P(演出|ハズレ)=1/62 -> 事後信頼度50%

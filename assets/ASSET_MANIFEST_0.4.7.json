@@ -1,0 +1,64 @@
+{
+  "version": "0.4.7-dev",
+  "rion_full_name": "リオン・レイズ",
+  "reserve_gems": [
+    {
+      "key": "white",
+      "name": "ダイヤモンド",
+      "display_confidence": "1%",
+      "asset": "hold_diamond.webp"
+    },
+    {
+      "key": "blue",
+      "name": "サファイア",
+      "display_confidence": "15%",
+      "asset": "hold_sapphire.webp"
+    },
+    {
+      "key": "green",
+      "name": "エメラルド",
+      "display_confidence": "45%",
+      "asset": "hold_emerald.webp"
+    },
+    {
+      "key": "red",
+      "name": "ルビー",
+      "display_confidence": "90%",
+      "asset": "hold_ruby.webp"
+    },
+    {
+      "key": "gold",
+      "name": "シトリン",
+      "display_confidence": "70%",
+      "asset": "hold_citrine.webp"
+    },
+    {
+      "key": "rainbow",
+      "name": "オパール",
+      "display_confidence": "100%",
+      "asset": "hold_opal.webp"
+    }
+  ],
+  "cutins": [
+    {
+      "key": "normal",
+      "asset": "rion_cutin_normal.webp",
+      "dialogue": "♪ギャハハハ！面白くなってきたぜェ！",
+      "text_color": "white"
+    },
+    {
+      "key": "chance",
+      "asset": "rion_cutin_chance.webp",
+      "dialogue": "その手、読めてるぜェ！",
+      "text_color": "red"
+    },
+    {
+      "key": "hot",
+      "asset": "rion_cutin_hot.webp",
+      "dialogue": "♪ギャハハハ！俺の勝ちだぜェ！！",
+      "text_color": "gold_on_rainbow"
+    }
+  ],
+  "rainbow_dealer_asset": "enemy_rainbow_dealer.webp",
+  "confidence_values_rendered_by": "app.py"
+}
