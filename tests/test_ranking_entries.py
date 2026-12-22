@@ -67,3 +67,19 @@ def test_anon_jwt_is_not_misclassified_as_service_role():
     payload = base64.urlsafe_b64encode(json.dumps({"role": "anon"}).encode()).decode().rstrip("=")
     token = f"eyJhbGciOiJub25lIn0.{payload}.signature"
     assert not ranking_entries.is_service_role_key(token)
+
+
+def test_fetch_entries_supports_pages_beyond_ten_thousand(monkeypatch):
+    seen = {}
+    class EmptyResponse:
+        headers = {"Content-Range": "500000-500049/500001"}
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self): return b"[]"
+    def fake(request, timeout):
+        seen["range"] = request.headers["Range"]
+        return EmptyResponse()
+    monkeypatch.setattr(ranking_entries, "urlopen", fake)
+    result = ranking_entries.fetch_entries("https://example.supabase.co", "public-key", page=10001)
+    assert seen["range"] == "500000-500049"
+    assert result["page"] == 10001
