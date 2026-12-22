@@ -2522,6 +2522,9 @@ with tab_guide:
     if not manual_path.exists():
         st.error("遊び方ガイドのファイル（docs/USER_MANUAL.md）が見つかりません。リポジトリ内の配置を確認してください。")
     else:
+        poster_path = manual_path.parent / "assets" / "poster.png"
+        if poster_path.exists():
+            st.image(str(poster_path), caption="PACHI RUSH ARENA", use_container_width=True)
         manual_text = manual_path.read_text(encoding="utf-8")
         guide_parts = re.split(r"(?m)^## ", manual_text)
         intro = guide_parts[0].split("\n", 1)
